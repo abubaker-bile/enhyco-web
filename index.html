@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EnHyCo – berekening starten</title>
+  <style>
+    :root { --accent: #1f6f8b; --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #5c6473; --border: #dfe3ea; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, Segoe UI, sans-serif; background: var(--bg); color: var(--text); }
+    main { max-width: 760px; margin: 32px auto; padding: 0 16px; }
+    h1 { margin: 0 0 4px; color: var(--accent); }
+    p.sub { margin: 0 0 24px; color: var(--muted); }
+    section { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+    h2 { font-size: 16px; margin: 0 0 12px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    input, select { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .bounds { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 6px; font-size: 14px; }
+    button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 10px 18px; font-size: 15px; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    .status { margin-top: 10px; font-size: 14px; }
+    .ok { color: #1b7f3b; } .err { color: #b3261e; }
+    progress { width: 100%; height: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    td { padding: 6px 4px; border-bottom: 1px solid var(--border); }
+    pre { white-space: pre-wrap; font-size: 12px; color: #b3261e; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>EnHyCo</h1>
+  <p class="sub">Start een berekening via deze pagina. De berekening draait lokaal op je eigen laptop; de code en de databasegegevens staan niet op deze site.</p>
+
+  <section>
+    <h2>1. Verbinden met de lokale rekenserver</h2>
+    <div class="grid">
+      <div><label for="port">Poort</label><input id="port" value="8765"></div>
+      <div><label for="token">Sleutel (staat in de terminal)</label><input id="token" placeholder="bijv. a1B2c3D4"></div>
+    </div>
+    <p style="margin-top:12px"><button id="connect">Verbinden</button></p>
+    <div id="connStatus" class="status">Nog niet verbonden. Start eerst <code>python enhyco_local_server.py</code> op je laptop.</div>
+  </section>
+
+  <section>
+    <h2>2. Instellingen</h2>
+    <div class="grid">
+      <div><label for="project">Project-ID</label><input id="project" type="number" value="3"></div>
+      <div><label for="algorithm">Algoritme</label>
+        <select id="algorithm"><option>MFO</option><option>GWO</option><option>GA</option><option>PSO</option><option>ACOR</option></select></div>
+      <div><label for="epoch">Epochs</label><input id="epoch" type="number" value="10"></div>
+      <div><label for="pop">Populatie</label><input id="pop" type="number" value="5"></div>
+      <div><label for="runs">Aantal runs</label><input id="runs" type="number" value="1"></div>
+      <div><label for="strategy">Dispatchstrategie</label>
+        <select id="strategy"><option value="hydrogen_first">hydrogen_first</option><option value="battery_first">battery_first</option></select></div>
+    </div>
+    <h2 style="margin-top:16px">Zoekgrenzen</h2>
+    <div class="bounds"><b>Onderdeel</b><b>Ondergrens</b><b>Bovengrens</b></div>
+    <div class="bounds"><span>PV [ha]</span><input id="lb0" value="1"><input id="ub0" value="20"></div>
+    <div class="bounds"><span>Windturbines [aantal]</span><input id="lb1" value="1"><input id="ub1" value="10"></div>
+    <div class="bounds"><span>Elektrolyser [kW]</span><input id="lb2" value="100"><input id="ub2" value="5000"></div>
+    <div class="bounds"><span>Waterstofopslag [kg]</span><input id="lb3" value="100"><input id="ub3" value="10000"></div>
+    <div class="bounds"><span>Batterij [kWh]</span><input id="lb4" value="50"><input id="ub4" value="5000"></div>
+    <p style="font-size:12px;color:var(--muted)">De grenzen zijn voorbeeldwaarden. Neem voor een echte berekening de waarden over uit het optimalisatiescherm van EnHyCo.</p>
+  </section>
+
+  <section>
+    <h2>3. Berekening</h2>
+    <button id="start" disabled>Start berekening</button>
+    <div class="status"><progress id="bar" max="100" value="0"></progress></div>
+    <div id="runStatus" class="status"></div>
+    <div id="result"></div>
+  </section>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let base = null, token = null;
+
+  async function call(path, options = {}) {
+    const res = await fetch(base + path, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', 'X-EnHyCo-Token': token, ...(options.headers || {}) },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    return data;
+  }
+
+  $('connect').onclick = async () => {
+    base = 'http://127.0.0.1:' + $('port').value.trim();
+    token = $('token').value.trim();
+    $('connStatus').className = 'status';
+    $('connStatus').textContent = 'Verbinden…';
+    try {
+      const s = await call('/status');
+      $('connStatus').className = 'status ok';
+      $('connStatus').textContent = 'Verbonden met de lokale rekenserver (modus: ' + s.mode + ').';
+      $('start').disabled = false;
+    } catch (e) {
+      $('connStatus').className = 'status err';
+      $('connStatus').textContent = 'Geen verbinding: ' + e.message + '. Draait de server, en klopt de sleutel?';
+      $('start').disabled = true;
+    }
+  };
+
+  $('start').onclick = async () => {
+    $('start').disabled = true;
+    $('result').innerHTML = '';
+    $('bar').value = 0;
+    const params = {
+      project_id: $('project').value,
+      algorithm: $('algorithm').value,
+      epoch: $('epoch').value,
+      pop_size: $('pop').value,
+      nr_of_runs: $('runs').value,
+      dispatch_strategy: $('strategy').value,
+      lb: [0, 1, 2, 3, 4].map((i) => Number($('lb' + i).value)),
+      ub: [0, 1, 2, 3, 4].map((i) => Number($('ub' + i).value)),
+    };
+    try {
+      const { job } = await call('/run', { method: 'POST', body: JSON.stringify(params) });
+      const t0 = performance.now();
+      const timer = setInterval(async () => {
+        try {
+          const j = await call('/progress?job=' + job);
+          $('bar').value = j.pct || 0;
+          $('runStatus').textContent = (j.msg || j.status) + ' · ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s';
+          if (j.status === 'done') { clearInterval(timer); show(j.result); $('start').disabled = false; }
+          if (j.status === 'error') { clearInterval(timer); $('result').innerHTML = '<pre>' + j.error + '</pre>'; $('start').disabled = false; }
+        } catch (e) { clearInterval(timer); $('runStatus').textContent = 'Verbinding verbroken: ' + e.message; $('start').disabled = false; }
+      }, 1000);
+    } catch (e) {
+      $('runStatus').textContent = 'Starten mislukt: ' + e.message;
+      $('start').disabled = false;
+    }
+  };
+
+  function show(r) {
+    const rows = [];
+    if (r.best_vector && Array.isArray(r.best_vector)) {
+      rows.push(['Beste kosten', r.best_cost], ['Penalty', r.penalty]);
+      r.best_vector.forEach((v, i) => rows.push([r.vector_labels[i], v]));
+      rows.push(['Rekentijd [s]', r.elapsed_s], ['Resultatenbestand (lokaal)', r.results_csv_path]);
+    } else {
+      Object.entries(r).forEach(([k, v]) => rows.push([k, v]));
+    }
+    $('result').innerHTML = '<table>' + rows.map(([k, v]) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`).join('') + '</table>';
+  }
+</script>
+</body>
+</html>
