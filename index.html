@@ -39,7 +39,7 @@
       <div><label for="token">Sleutel (staat in de terminal)</label><input id="token" placeholder="bijv. a1B2c3D4"></div>
     </div>
     <p style="margin-top:12px"><button id="connect">Verbinden</button></p>
-    <div id="connStatus" class="status">Nog niet verbonden. Start eerst <code>python enhyco_local_server.py</code> op je laptop.</div>
+    <div id="connStatus" class="status">Nog niet verbonden. Start <b>EnHyCo-rekenserver.exe</b> op je laptop; deze pagina opent dan vanzelf en verbindt automatisch.</div>
   </section>
 
   <section>
@@ -135,6 +135,16 @@
       $('start').disabled = false;
     }
   };
+
+  // Geopend door de rekenserver? Dan staan poort en sleutel na '#' in het adres.
+  (function autoConnect() {
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (!h.get('token')) return;
+    $('token').value = h.get('token');
+    if (h.get('port')) $('port').value = h.get('port');
+    history.replaceState(null, '', location.pathname + location.search);  // sleutel uit de adresbalk halen
+    $('connect').click();
+  })();
 
   function show(r) {
     const rows = [];
