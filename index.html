@@ -25,12 +25,28 @@
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     td { padding: 6px 4px; border-bottom: 1px solid var(--border); }
     pre { white-space: pre-wrap; font-size: 12px; color: #b3261e; }
+    #firstTime { border-color: var(--accent); }
+    #firstTime ol { margin: 8px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+    a.btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; border-radius: 6px; padding: 10px 18px; font-size: 15px; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 10px; }
   </style>
 </head>
 <body>
 <main>
   <h1>EnHyCo</h1>
   <p class="sub">Start een berekening via deze pagina. De berekening draait lokaal op je eigen laptop; de code en de databasegegevens staan niet op deze site.</p>
+
+  <section id="firstTime">
+    <h2>Eerste keer? Download de rekenserver</h2>
+    <p><a class="btn" id="download" href="https://github.com/abubaker-bile/enhyco-rekenserver/releases/latest/download/EnHyCo-rekenserver.zip">Download rekenserver (Windows)</a></p>
+    <ol>
+      <li>Klik met de rechtermuisknop op <b>EnHyCo-rekenserver.zip</b> in je Downloads &rarr; <b>Alles uitpakken</b>.</li>
+      <li>Dubbelklik op <b>EnHyCo-rekenserver.exe</b>. Zie je "Windows heeft uw pc beschermd"? Klik op <b>Meer info &rarr; Toch uitvoeren</b>.</li>
+      <li>Druk in het zwarte venster op <b>Enter</b> voor de demo, of vul je database-inlog in.</li>
+      <li>Deze pagina opent vanzelf en is meteen verbonden. Klik op <b>Start berekening</b>.</li>
+    </ol>
+    <p class="hint">Krijg je bij de download een 404-pagina? Log dan in bij GitHub en vraag Abubaker om toegang (de download is alleen voor uitgenodigde teamleden). Tip: maak na het uitpakken een snelkoppeling van de .exe op je bureaublad.</p>
+  </section>
 
   <section>
     <h2>1. Verbinden met de lokale rekenserver</h2>
@@ -97,6 +113,7 @@
       $('connStatus').className = 'status ok';
       $('connStatus').textContent = 'Verbonden met de lokale rekenserver (modus: ' + s.mode + ').';
       $('start').disabled = false;
+      $('firstTime').hidden = true;  // verbonden: downloaduitleg is niet meer nodig
     } catch (e) {
       $('connStatus').className = 'status err';
       $('connStatus').textContent = 'Geen verbinding: ' + e.message + '. Draait de server, en klopt de sleutel?';
